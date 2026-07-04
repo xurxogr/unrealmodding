@@ -79,7 +79,12 @@ impl ClassExport {
         let struct_export = StructExport::from_base(base, asset)?;
 
         let num_func_index_entries = asset.read_i32::<LE>()? as usize;
-        let mut func_map = IndexedMap::with_capacity(num_func_index_entries);
+        // Don't pre-reserve `num_func_index_entries` slots: on a misparsed/garbage
+        // count this value can be huge (or a negative i32 reinterpreted as usize),
+        // which panics inside the allocator instead of returning a recoverable
+        // `Error`. Growing on push means a bogus count instead fails naturally via
+        // `read_fname`/`read_i32` hitting EOF, which callers can catch.
+        let mut func_map = IndexedMap::new();
         for _i in 0..num_func_index_entries {
             let name = asset.read_fname()?;
             let function_export = PackageIndex::new(asset.read_i32::<LE>()?);
@@ -118,7 +123,11 @@ impl ClassExport {
             asset.seek(SeekFrom::Start(interfaces_start.unwrap()))?;
         }
         let num_interfaces = asset.read_i32::<LE>()? as usize;
-        let mut interfaces = Vec::with_capacity(num_interfaces);
+        // See the `func_map` comment above: no pre-reserve, so a garbage count
+        // surfaces as a normal `Err` (EOF while reading) instead of an
+        // allocator panic that can't be caught by `read_export`'s RawExport
+        // fallback (unreal_asset-0.1.16 exports/class_export.rs:121, previously).
+        let mut interfaces = Vec::new();
         for _i in 0..num_interfaces {
             interfaces.push(SerializedInterfaceReference::new(
                 asset.read_i32::<LE>()?,

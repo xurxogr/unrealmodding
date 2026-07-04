@@ -282,6 +282,15 @@ impl Default for AssetData {
                     "RainChanceMinMaxPerWeatherState".to_string(),
                     "FloatRange".to_string(),
                 ),
+                // Foxhole-specific: `Map<int32, FVector>` (socket-less muzzle
+                // positions on large ships). The struct type isn't encoded in
+                // this binary format; without an override the crate falls
+                // back to a "Generic" tag-list struct read, which misparses
+                // the native-serialized FVector payload and derails the rest
+                // of the export. Confirmed by byte-counting the property's
+                // declared length (24 = 4 num_keys_to_remove + 4 num_entries
+                // + 4 int key + 12 FVector value for a single entry).
+                ("NoSocketMuzzlePositions".to_string(), "Vector".to_string()),
             ]),
             array_struct_type_override: IndexedMap::from([(
                 "Keys".to_string(),
