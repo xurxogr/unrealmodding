@@ -1099,7 +1099,13 @@ impl KismetExpression {
             if let Some(expr) = current_expr {
                 data.push(expr);
             }
-            current_expr = KismetExpression::new(asset).ok();
+            // A parse failure here (including EOF) must propagate as an
+            // `Err`, not be swallowed via `.ok()`: once the reader can no
+            // longer produce a valid expression, every subsequent attempt
+            // fails too, so `current_expr` gets stuck at `None` and the
+            // loop condition (`current_expr.is_none() || ...`) never turns
+            // false, spinning forever on cheap failing reads.
+            current_expr = Some(KismetExpression::new(asset)?);
         }
         Ok(data)
     }
