@@ -183,6 +183,7 @@ impl Eq for FProperty {}
 impl FProperty {
     /// Read an `FProperty` from an asset
     pub fn new<Reader: ArchiveReader>(asset: &mut Reader) -> Result<Self, Error> {
+        let _depth = crate::depth::DepthGuard::enter()?;
         let serialized_type = asset.read_fname()?;
         let res: FProperty = match serialized_type.get_content().as_str() {
             "EnumProperty" => FEnumProperty::new(asset)?.into(),

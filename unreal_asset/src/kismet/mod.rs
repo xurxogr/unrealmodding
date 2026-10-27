@@ -976,6 +976,7 @@ impl Eq for KismetExpression {}
 impl KismetExpression {
     /// Read a `KismetExpression` from an asset
     pub fn new<Reader: ArchiveReader>(asset: &mut Reader) -> Result<Self, Error> {
+        let _depth = crate::depth::DepthGuard::enter()?;
         let token: EExprToken = asset.read_u8()?.try_into()?;
         let expr: Result<Self, Error> = match token {
             EExprToken::ExLocalVariable => Ok(ExLocalVariable::new(asset)?.into()),

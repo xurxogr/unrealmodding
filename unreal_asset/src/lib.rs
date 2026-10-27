@@ -59,6 +59,7 @@ pub mod asset;
 pub mod containers;
 mod crc;
 pub mod custom_version;
+mod depth;
 pub mod engine_version;
 pub mod enums;
 pub mod error;

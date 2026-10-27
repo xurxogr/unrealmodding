@@ -591,6 +591,7 @@ impl Property {
         duplication_index: i32,
         is_zero: bool,
     ) -> Result<Self, Error> {
+        let _depth = crate::depth::DepthGuard::enter()?;
         if is_zero {
             return Ok(EmptyProperty::new(type_name.clone(), name, ancestry).into());
         }
