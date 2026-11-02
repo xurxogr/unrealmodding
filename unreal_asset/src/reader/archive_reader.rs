@@ -132,7 +132,7 @@ pub trait ArchiveReader: ArchiveTrait {
 
         let hashes = match hash_version {
             hash if hash == enums::HASH_VERSION_CITYHASH64 => {
-                let mut hashes = Vec::with_capacity(num_strings as usize);
+                let mut hashes = Vec::new();
                 for _ in 0..num_strings {
                     hashes.push(self.read_u64::<LE>()?); // cityhash64 of crc::to_lower_string
                 }
@@ -144,12 +144,12 @@ pub trait ArchiveReader: ArchiveTrait {
             ))),
         }?;
 
-        let mut name_headers = Vec::with_capacity(num_strings as usize);
+        let mut name_headers = Vec::new();
         for _ in 0..num_strings {
             name_headers.push(SerializedNameHeader::read(self)?);
         }
 
-        let mut name_batch = Vec::with_capacity(num_strings as usize);
+        let mut name_batch = Vec::new();
 
         for name_header in name_headers {
             name_batch.push(self.read_name_map_string(Some(name_header)).map(|e| e.0)?);
@@ -180,6 +180,41 @@ pub trait ArchiveReader: ArchiveTrait {
         Ok((name_batch, hash_version))
     }
 
+    /// Number of bytes between the cursor and the end of the archive
+    fn remaining_bytes(&mut self) -> io::Result<u64> {
+        Ok(self.data_length()?.saturating_sub(self.position()))
+    }
+
+    /// Read `length` bytes into a new buffer
+    ///
+    /// `length` usually comes from the file, so it is checked against what the archive
+    /// really holds before anything is allocated.
+    fn read_bytes(&mut self, length: i64) -> Result<Vec<u8>, Error> {
+        let remaining = self.remaining_bytes()?;
+        if length < 0 || length as u64 > remaining {
+            return Err(Error::invalid_file(format!(
+                "Invalid length {length} with {remaining} bytes left in the archive"
+            )));
+        }
+        let mut data = vec![0u8; length as usize];
+        self.read_exact(&mut data)?;
+        Ok(data)
+    }
+
+    /// Fail unless `count` array elements of at least one byte each can fit in the archive
+    ///
+    /// An element may read no bytes at all (a property whose estimated size is 0), so a loop
+    /// over a count from the file would not stop at the end of the archive by itself.
+    fn check_element_count(&mut self, count: i32) -> Result<(), Error> {
+        let remaining = self.remaining_bytes()?;
+        if count < 0 || count as u64 > remaining {
+            return Err(Error::invalid_file(format!(
+                "Invalid element count {count} with {remaining} bytes left in the archive"
+            )));
+        }
+        Ok(())
+    }
+
     /// Read an array with specified length
     ///
     /// # Examples
@@ -197,7 +232,8 @@ pub trait ArchiveReader: ArchiveTrait {
         length: i32,
         getter: impl Fn(&mut Self) -> Result<T, Error>,
     ) -> Result<Vec<T>, Error> {
-        let mut array = Vec::with_capacity(length as usize);
+        self.check_element_count(length)?;
+        let mut array = Vec::new();
         for _ in 0..length {
             array.push(getter(self)?);
         }

@@ -41,8 +41,7 @@ impl RawExport {
         base: BaseExport,
         asset: &mut Reader,
     ) -> Result<Self, Error> {
-        let mut data = vec![0u8; base.serial_size as usize];
-        asset.read_exact(&mut data)?;
+        let data = asset.read_bytes(base.serial_size as i64)?;
 
         Ok(RawExport {
             base_export: base,

@@ -113,7 +113,7 @@ impl UnversionedHeader {
             Ok(BitVec::from_vec(data.to_vec()))
         } else {
             let num_bytes = ((num_bits + 31) / 32) * 4;
-            let mut data = Vec::with_capacity(num_bytes as usize);
+            let mut data = Vec::new();
             for _ in 0..num_bytes {
                 data.push(asset.read_u8()?);
             }

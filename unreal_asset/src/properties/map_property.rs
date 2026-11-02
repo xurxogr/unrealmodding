@@ -161,13 +161,14 @@ impl MapProperty {
         }
 
         let num_keys_to_remove = asset.read_i32::<LE>()?;
+        asset.check_element_count(num_keys_to_remove)?;
         let mut keys_to_remove = None;
 
         let type_1 = type_1.ok_or_else(|| Error::invalid_file("No type1".to_string()))?;
         let type_2 = type_2.ok_or_else(|| Error::invalid_file("No type2".to_string()))?;
 
         for _ in 0..num_keys_to_remove as usize {
-            let mut vec = Vec::with_capacity(num_keys_to_remove as usize);
+            let mut vec = Vec::new();
             vec.push(MapProperty::map_type_to_class(
                 asset,
                 type_1.clone(),
@@ -181,6 +182,7 @@ impl MapProperty {
         }
 
         let num_entries = asset.read_i32::<LE>()?;
+        asset.check_element_count(num_entries)?;
         let mut values: IndexedMap<Property, Property> = IndexedMap::new();
 
         for _ in 0..num_entries {

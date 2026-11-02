@@ -103,7 +103,7 @@ impl UsmapSchema {
         let prop_count = reader.read_u16::<LE>()?;
         let serializable_property_count = reader.read_u16::<LE>()?;
 
-        let mut properties = IndexedMap::with_capacity(prop_count as usize);
+        let mut properties = IndexedMap::new();
 
         for _ in 0..serializable_property_count {
             let property = UsmapProperty::new(reader)?;
@@ -273,8 +273,7 @@ impl Usmap {
         let compressed_size = reader.read_u32::<LE>()?;
         let decompressed_size = reader.read_u32::<LE>()?;
 
-        let mut compressed_data = vec![0u8; compressed_size as usize];
-        reader.read_exact(&mut compressed_data)?;
+        let compressed_data = reader.read_bytes(compressed_size as i64)?;
 
         let data = match self.compression_method {
             EUsmapCompressionMethod::None => {
@@ -345,7 +344,7 @@ impl Usmap {
         })?;
 
         let enum_len = reader.read_u32::<LE>()?;
-        self.enum_map = IndexedMap::with_capacity(enum_len as usize);
+        self.enum_map = IndexedMap::new();
 
         let mut reader = UsmapReader::new(&mut reader, &self.name_map, &self.custom_versions);
 
@@ -353,7 +352,7 @@ impl Usmap {
             let enum_name = reader.read_name()?;
 
             let enum_names_len = reader.read_u8()?;
-            let mut enum_names = Vec::with_capacity(enum_names_len as usize);
+            let mut enum_names = Vec::new();
 
             for _ in 0..enum_names_len {
                 enum_names.push(reader.read_name()?);
@@ -363,7 +362,7 @@ impl Usmap {
         }
 
         let schemas_len = reader.read_u32::<LE>()?;
-        self.schemas = IndexedMap::with_capacity(schemas_len as usize);
+        self.schemas = IndexedMap::new();
 
         for _ in 0..schemas_len {
             let schema = UsmapSchema::read(&mut reader)?;

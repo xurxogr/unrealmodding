@@ -46,7 +46,7 @@ impl LevelExport {
         asset.read_i32::<LE>()?;
 
         let num_actors = asset.read_i32::<LE>()?;
-        let mut actors = Vec::with_capacity(num_actors as usize);
+        let mut actors = Vec::new();
         for _i in 0..num_actors as usize {
             actors.push(PackageIndex::new(asset.read_i32::<LE>()?));
         }

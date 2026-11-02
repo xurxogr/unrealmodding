@@ -98,6 +98,7 @@ impl ArrayProperty {
         property_guid: Option<Guid>,
     ) -> Result<Self, Error> {
         let num_entries = asset.read_i32::<LE>()?;
+        asset.check_element_count(num_entries)?;
         let mut entries = Vec::new();
         let mut name = name;
 

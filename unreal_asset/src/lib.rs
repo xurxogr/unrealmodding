@@ -698,6 +698,28 @@ impl<'a, C: Read + Seek> Asset<C> {
     }
 
     /// Parse asset data
+    /// Fail if the exports claim more bytes than the file holds
+    ///
+    /// Exports don't overlap in a real file. Without this, many exports pointing at the same
+    /// data would each read it again, so that a small file costs far more memory than its size.
+    fn check_export_sizes(&mut self) -> Result<(), Error> {
+        let length = self.data_length()?;
+        let mut total = 0u64;
+        for export in &self.asset_data.exports {
+            let size = export.get_base_export().serial_size;
+            if size < 0 {
+                return Err(Error::invalid_file(format!("Invalid export size {size}")));
+            }
+            total = total.saturating_add(size as u64);
+        }
+        if total > length {
+            return Err(Error::invalid_file(format!(
+                "Exports claim {total} bytes in a file of {length} bytes"
+            )));
+        }
+        Ok(())
+    }
+
     fn parse_data(&mut self) -> Result<(), Error> {
         self.parse_header()?;
 
@@ -750,7 +772,7 @@ impl<'a, C: Read + Seek> Asset<C> {
         if self.depends_offset > 0
             || depends_offset_zero_version_range.contains(&self.get_object_version())
         {
-            let mut depends_map = Vec::with_capacity(self.export_count as usize);
+            let mut depends_map = Vec::new();
 
             // 4.14-4.15 the depends offset wasnt updated so always serialized as 0
             if self.depends_offset > 0 {
@@ -769,8 +791,7 @@ impl<'a, C: Read + Seek> Asset<C> {
         }
 
         if self.soft_package_reference_offset > 0 {
-            let mut soft_package_reference_list =
-                Vec::with_capacity(self.soft_package_reference_count as usize);
+            let mut soft_package_reference_list = Vec::new();
 
             self.seek(SeekFrom::Start(self.soft_package_reference_offset as u64))?;
 
@@ -827,6 +848,7 @@ impl<'a, C: Read + Seek> Asset<C> {
         }
 
         if self.header_offset > 0 && !self.asset_data.exports.is_empty() {
+            self.check_export_sizes()?;
             let mut new_exports = Vec::with_capacity(self.asset_data.exports.len());
             for i in 0..self.asset_data.exports.len() {
                 let export = self.read_export(i)?;
@@ -1391,7 +1413,7 @@ impl<C: Read + Seek> ArchiveTrait for Asset<C> {
         }
 
         let index = -index.index - 1;
-        if index < 0 || index > self.imports.len() as i32 {
+        if index < 0 || index >= self.imports.len() as i32 {
             return None;
         }
 

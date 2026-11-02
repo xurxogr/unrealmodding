@@ -435,8 +435,7 @@ pub trait ExportReaderTrait: ArchiveReader + AssetTrait + Sized {
                 new_array_overrides,
             ));
         } else if let Some(normal_export) = export.get_normal_export_mut() {
-            let mut extras = vec![0u8; extras_len as usize];
-            self.read_exact(&mut extras)?;
+            let extras = self.read_bytes(extras_len as i64)?;
             normal_export.extras = extras;
         }
 
